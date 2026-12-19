@@ -39,7 +39,18 @@ def main():
     parser.add_argument("-H", "--host",   default="127.0.0.1")
     parser.add_argument("--kill-port",    action="store_true",
                         help="Kill existing process on port before starting")
+    parser.add_argument("--export-record", metavar="PROJECT_DIR",
+                        help="Print a provenance record (JSON) of that project and exit; no server is started")
     args = parser.parse_args()
+
+    if args.export_record:
+        import json
+        from cryostarbase.export_record import build_record
+        try:
+            print(json.dumps(build_record(args.export_record), indent=1))
+        except ValueError as exc:
+            parser.error(str(exc))
+        return
 
     # Port collision handling
     if not _port_free(args.port):
