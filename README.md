@@ -529,6 +529,11 @@ cryostarbase --help
   --version                Show version
 ```
 
+`cryostarbase --export-record path/to/project_base > record.json` prints a snapshot of the project as a
+provenance record ("labprov", schema version 1) for LaBook's Provenance tab, then exits without starting the server.
+It holds job ids, types, status, times, exit codes and file paths inside the project. Commands, parameters, titles,
+notes and logs are left out.
+
 ---
 
 ## Documentation
