@@ -130,9 +130,9 @@ cryostarbase --help
 You should see:
 
 ```
-usage: cryostarbase [-h] [-d WORKSPACE_DIR] [-p PORT] [--host HOST] [--reload]
+usage: cryostarbase [-h] [-d DIR] [-p PORT] [-H HOST] [--kill-port] [--export-record PROJECT_DIR]
 
-CryoSTAR-Base v0.5.1 — Cryo-ET project management & STA pipeline GUI
+CryoSTAR-Base
 ...
 ```
 
@@ -251,6 +251,8 @@ cp index.html cryostarbase/frontend/index.html
 ---
 
 ## HPC / Cluster installation
+
+> **Security:** CryoSTAR-Base has no login and can run arbitrary commands. With `--host 0.0.0.0`, anyone who can reach the port controls it under your account. Keep the default `127.0.0.1` unless the network is trusted.
 
 On a cluster, install in your home directory and use a SLURM-compatible port:
 
