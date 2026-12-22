@@ -9,7 +9,7 @@ import sys
 import shlex
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect, UploadFile, Form
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, PlainTextResponse
 
 from cryostarbase import core
 from cryostarbase.models import (
@@ -26,6 +26,31 @@ SCRIPTS_DIR = Path(__file__).parent / "scripts"
 
 # Module-level cache for inspect_info — keyed by (path, mtime), auto-invalidates on file change
 _inspect_info_cache: dict = {}
+
+
+def _is_source(src: Path, dst: Path) -> bool:
+    """True if replacing dst would destroy src."""
+    return dst.parent.resolve() == src.parent.resolve() or (
+        dst.exists() and not dst.is_symlink() and dst.samefile(src))
+
+
+class SameOriginOnly:
+    """Reject browser requests from other websites (HTTP and WebSocket); no Origin header = not a browser."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] in ("http", "websocket"):
+            headers = dict(scope["headers"])
+            origin = headers.get(b"origin")
+            if origin is not None and origin.split(b"//", 1)[-1] != headers.get(b"host"):
+                if scope["type"] == "websocket":
+                    await send({"type": "websocket.close", "code": 1008})
+                else:
+                    await PlainTextResponse("cross-origin request rejected", 403)(scope, receive, send)
+                return
+        await self.app(scope, receive, send)
 
 
 def create_app(workspace_dir: str = ".") -> FastAPI:
@@ -144,8 +169,7 @@ def create_app(workspace_dir: str = ".") -> FastAPI:
                 raise HTTPException(400, "preprocessing_name required")
             
             # Get project base path
-            ws = core.get_ws().workspace_dir
-            proj = ws / f
+            proj = core.resolve_project_dir(f)
             if not proj.exists():
                 raise HTTPException(404, f"Project {f} not found")
             
@@ -191,8 +215,7 @@ def create_app(workspace_dir: str = ".") -> FastAPI:
 
     @app.post("/api/projects/{f}/connect")
     async def connect_project(f: str, req: dict):
-        ws = core.get_ws().workspace_dir
-        cfg = ProjectConfig.load(ws / f)
+        cfg = ProjectConfig.load(core.resolve_project_dir(f))
         entry = {
             "folder": req.get("folder",""),
             "description": req.get("description",""),
@@ -202,24 +225,22 @@ def create_app(workspace_dir: str = ".") -> FastAPI:
         }
         cfg.connected_projects = [p for p in cfg.connected_projects if p.get("folder") != entry["folder"]]
         cfg.connected_projects.append(entry)
-        cfg.save(ws / f)
+        cfg.save(core.resolve_project_dir(f))
         return {"connected_projects": cfg.connected_projects}
 
     @app.delete("/api/projects/{f}/connect/{target}")
     async def disconnect_project(f: str, target: str):
-        ws = core.get_ws().workspace_dir
-        cfg = ProjectConfig.load(ws / f)
+        cfg = ProjectConfig.load(core.resolve_project_dir(f))
         cfg.connected_projects = [p for p in cfg.connected_projects if p.get("folder") != target]
-        cfg.save(ws / f)
+        cfg.save(core.resolve_project_dir(f))
         return {"connected_projects": cfg.connected_projects}
 
     @app.post("/api/projects/{f}/tab_status")
     async def update_tab_status(f: str, req: dict):
         """Update completion status for a tab. Called automatically on save."""
-        ws = core.get_ws().workspace_dir
-        cfg = ProjectConfig.load(ws / f)
+        cfg = ProjectConfig.load(core.resolve_project_dir(f))
         cfg.tab_status = {**cfg.tab_status, **req}
-        cfg.save(ws / f)
+        cfg.save(core.resolve_project_dir(f))
         return {"tab_status": cfg.tab_status}
 
     @app.post("/api/projects/{f}/investigators")
@@ -227,19 +248,17 @@ def create_app(workspace_dir: str = ".") -> FastAPI:
         name = (req.get("name") or "").strip()
         if not name:
             raise HTTPException(400, "name required")
-        ws = core.get_ws().workspace_dir
-        cfg = ProjectConfig.load(ws / f)
+        cfg = ProjectConfig.load(core.resolve_project_dir(f))
         if name not in cfg.investigators:
             cfg.investigators.append(name)
-            cfg.save(ws / f)
+            cfg.save(core.resolve_project_dir(f))
         return {"investigators": cfg.investigators}
 
     @app.delete("/api/projects/{f}/investigators/{name}")
     async def remove_investigator(f: str, name: str):
-        ws = core.get_ws().workspace_dir
-        cfg = ProjectConfig.load(ws / f)
+        cfg = ProjectConfig.load(core.resolve_project_dir(f))
         cfg.investigators = [i for i in cfg.investigators if i != name]
-        cfg.save(ws / f)
+        cfg.save(core.resolve_project_dir(f))
         return {"investigators": cfg.investigators}
 
     # ── Jobs ──
@@ -268,7 +287,7 @@ def create_app(workspace_dir: str = ".") -> FastAPI:
     async def proj_job_log(f: str, jid: str):
         """Return full log lines from the job's .log file."""
         from cryostarbase.models import JobRecord
-        proj = core.get_ws().workspace_dir / f
+        proj = core.resolve_project_dir(f)
         j = JobRecord.load(proj, jid)
         if not j:
             raise HTTPException(404, "Job not found")
@@ -280,7 +299,7 @@ def create_app(workspace_dir: str = ".") -> FastAPI:
         """Update custom_title, tags, notes, or parent_jobs on a job."""
         from cryostarbase.models import JobRecord
         body = await req.json()
-        proj = core.get_ws().workspace_dir / f
+        proj = core.resolve_project_dir(f)
         j = JobRecord.load(proj, jid)
         if not j:
             raise HTTPException(404, "Job not found")
@@ -310,7 +329,7 @@ def create_app(workspace_dir: str = ".") -> FastAPI:
             
             jr = core.create_job(req.project, req.job_type, req.title or req.job_type,
                                  cmd, req.parameters, req.notes)
-            rj = await core.runner.run(cmd, cwd=str(core.get_ws().workspace_dir / req.project),
+            rj = await core.runner.run(cmd, cwd=str(core.resolve_project_dir(req.project)),
                                        project=req.project, job_id=jr.job_id)
             return {"job_id": jr.job_id, "run_id": rj.id, "status": rj.status.value,
                     "exit_code": rj.exit_code, "duration": rj.duration}
@@ -395,11 +414,14 @@ def create_app(workspace_dir: str = ".") -> FastAPI:
             dest = core._safe(dest_dir)
         except core.SecurityError as e:
             raise HTTPException(403, str(e))
+        name = Path(file.filename or "upload").name
+        if name in ("", ".."):
+            raise HTTPException(400, "invalid file name")
         dest.mkdir(parents=True, exist_ok=True)
-        dest_file = dest / (file.filename or "upload")
+        dest_file = dest / name
         with open(dest_file, "wb") as f:
             shutil.copyfileobj(file.file, f)
-        return {"path": str(dest_file), "name": file.filename}
+        return {"path": str(dest_file), "name": name}
 
     @app.get("/api/files/image")
     async def serve_image(path: str):
@@ -731,7 +753,7 @@ def create_app(workspace_dir: str = ".") -> FastAPI:
         config_gpus = ""
         if project:
             try:
-                cfg = core.ProjectConfig.load(core.get_ws().workspace_dir / project)
+                cfg = core.ProjectConfig.load(core.resolve_project_dir(project))
                 config_gpus = cfg.compute_gpus or ""
             except Exception:
                 pass
@@ -1113,7 +1135,7 @@ def create_app(workspace_dir: str = ".") -> FastAPI:
         """Return parsed dashboard metrics for a completed job.
         Re-parses on-demand so it works for older jobs that pre-date dashboard_data.
         """
-        proj = core.get_ws().workspace_dir / f
+        proj = core.resolve_project_dir(f)
         job = core.JobRecord.load(proj, jid)
         if not job:
             raise HTTPException(404, "Job not found")
@@ -1140,7 +1162,7 @@ def create_app(workspace_dir: str = ".") -> FastAPI:
     @app.post("/api/projects/{f}/jobs/{jid}/copy_params")
     async def copy_job_params(f: str, jid: str):
         """Copy job parameters to server-side clipboard."""
-        proj = core.get_ws().workspace_dir / f
+        proj = core.resolve_project_dir(f)
         job = core.JobRecord.load(proj, jid)
         if not job:
             raise HTTPException(404, "Job not found")
@@ -1274,7 +1296,7 @@ def create_app(workspace_dir: str = ".") -> FastAPI:
         backup_dir = req.get("backup_dir", "")
         if not project or not xml_dir or not backup_dir:
             raise HTTPException(400, "project, xml_dir and backup_dir required")
-        proj_path = core.get_ws().workspace_dir / project
+        proj_path = core.resolve_project_dir(project)
         bad_tilts_file = proj_path / "inspect_bad_tilts.json"
         bad_tilts_raw = json.loads(bad_tilts_file.read_text()) if bad_tilts_file.exists() else {}
         # inspect.js stores 0-based slice indices; apply_manual_exclusions_to_xml expects 1-based
@@ -1429,7 +1451,7 @@ def create_app(workspace_dir: str = ".") -> FastAPI:
     async def inspect_get_bad_tilts(project: str):
         """Load bad tilts from inspect_bad_tilts.json."""
         import json as _json
-        bad_file = core.get_ws().workspace_dir / project / "inspect_bad_tilts.json"
+        bad_file = core.resolve_project_dir(project) / "inspect_bad_tilts.json"
         if not bad_file.exists():
             return {"bad_tilts": {}}
         return {"bad_tilts": _json.loads(bad_file.read_text())}
@@ -1439,7 +1461,7 @@ def create_app(workspace_dir: str = ".") -> FastAPI:
         """Save bad tilts to inspect_bad_tilts.json."""
         import json as _json
         project  = req.get("project", "")
-        bad_file = core.get_ws().workspace_dir / project / "inspect_bad_tilts.json"
+        bad_file = core.resolve_project_dir(project) / "inspect_bad_tilts.json"
         bad_file.write_text(_json.dumps(req.get("bad_tilts", {}), indent=2))
         return {"ok": True}
 
@@ -1605,7 +1627,7 @@ def create_app(workspace_dir: str = ".") -> FastAPI:
         """Return suggested path for selected_stacks.txt based on project config.
         Priority: 1) saved selection_file, 2) warptools_dir/selected_stacks.txt"""
         try:
-            proj = core.get_ws().workspace_dir / project
+            proj = core.resolve_project_dir(project)
             cfg  = ProjectConfig.load(proj)
             # Prefer previously saved selection_file path
             if getattr(cfg, "selection_file", None):
@@ -1632,7 +1654,7 @@ def create_app(workspace_dir: str = ".") -> FastAPI:
         # Save path to project config for TPL_AUTOFILL
         if project:
             try:
-                proj_path = core.get_ws().workspace_dir / project
+                proj_path = core.resolve_project_dir(project)
                 cfg = ProjectConfig.load(proj_path)
                 cfg.selection_file = str(p)
                 cfg.save(proj_path)
@@ -1680,6 +1702,7 @@ def create_app(workspace_dir: str = ".") -> FastAPI:
                         matched = True; break
             if not matched: skipped += 1; continue
             link = dst / f.name
+            if _is_source(f, link): skipped += 1; continue
             if link.exists() or link.is_symlink(): link.unlink()
             try:
                 if mode == "symlink": link.symlink_to(f.resolve())
@@ -1704,6 +1727,9 @@ def create_app(workspace_dir: str = ".") -> FastAPI:
             src = src_dir / fname
             dst = dst_dir / fname
             if not src.exists(): continue
+            if _is_source(src, dst):
+                errors.append(f"{fname}: source and destination are the same file")
+                continue
             if dst.exists() or dst.is_symlink():
                 dst.unlink()
             try:
@@ -1944,5 +1970,6 @@ def create_app(workspace_dir: str = ".") -> FastAPI:
             raise HTTPException(400, str(e))
         
     app.add_middleware(NoCacheJSMiddleware)
+    app.add_middleware(SameOriginOnly)
     app.mount("/static", StaticFiles(directory=str(FRONTEND)), name="static")
     return app

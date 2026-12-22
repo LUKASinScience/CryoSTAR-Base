@@ -10,7 +10,7 @@ flowchart LR
     S --> M[models.py<br/>Pydantic models]
     S -- subprocess --> X[scripts/*.py<br/>bundled helper scripts]
     S -- subprocess --> T[External tools<br/>AreTomo3, WarpTools, PyTom, RELION]
-    C <--> D[(Project folder<br/>cryostarbase.json, J*.json, WF*.json, notes.md)]
+    C <--> D[(Project folder<br/>cryostarbase.json, cryostarbase/jobs, cryostarbase/workflows, notes.md)]
     S -. optional, thread .-> R[reliontree<br/>read-only job-tree view]
 ```
 
@@ -30,22 +30,24 @@ flowchart LR
 No database. Everything is plain files:
 
 - `<project>/cryostarbase.json`: project configuration (`ProjectConfig`).
-- `<project>/J*.json`: one file per job; `WF*.json`: one per workflow (also under `cryostarbase/workflows/`).
+- `<project>/cryostarbase/jobs/J*.json`: one file per job (plus `J*.log` with its output).
+- `<project>/cryostarbase/workflows/WF*.json`: one per workflow.
 - `<project>/notes.md`: notebook, appended automatically on actions.
 - `~/.cryostar_base_projects.json`: registry of known project folders across sessions.
 
 ## Request flow (running a job)
 
 1. The browser posts a run request (`RunRequest` / `RunJobRequest`).
-2. `server.py` builds the command, `core.create_job` writes a `J*.json` record.
+2. The command is built by the frontend (WebSocket and `/api/scripts/run`) or by `core.build_command` (`/api/jobs/run`, queue, workflows); `core.create_job` writes a `J*.json` record.
 3. The command runs as a subprocess; output goes to the browser over the WebSocket or into log files.
 4. `core.update_job` records status changes; the dashboard routes parse outputs for display.
 
 ## Security notes
 
 - Binds to `127.0.0.1` by default; there is no authentication. Do not expose it on a shared network without a tunnel or proxy.
-- File access goes through `core._safe()`, which raises `SecurityError` for paths outside the allowed roots.
-- `/api/jobs/run` accepts arbitrary commands by design (it is a local job launcher).
+- Browser requests whose `Origin` differs from `Host` are rejected (HTTP and WebSocket), so other websites cannot drive the app. This does not protect against DNS rebinding.
+- Only some file routes (`browse`, `read`, `upload`, `check/*`) are confined to the workspace by `core._safe()`. The `inspect/*`, `preliproc/*`, `files/image` and `files/browse_free` routes accept any path the user can access.
+- `/api/scripts/run` and the WebSocket run arbitrary commands by design (it is a local job launcher). The first-word allow list in `Runner._check` is not a security boundary (`bash` is on it).
 
 ## Optional: reliontree
 
