@@ -675,8 +675,7 @@ def setup_project_data(
     binning_factor: float,
 ) -> dict:
     """Step 2: store tomo dims + compute actual pixel size."""
-    ws = get_ws().workspace_dir
-    cfg = ProjectConfig.load(ws / folder)
+    cfg = ProjectConfig.load(resolve_project_dir(folder))
     
     # Track changes for history
     old_dims = cfg.tomo_dims.copy() if cfg.tomo_dims else []
@@ -689,7 +688,7 @@ def setup_project_data(
     cfg.binning_factor = binning_factor
     cfg.bin_pixel_size = round(raw_pixel_size * binning_factor, 4)
     cfg.tomo_suffix = f"_{cfg.bin_pixel_size}Apx"
-    cfg.save(ws / folder)
+    cfg.save(resolve_project_dir(folder))
     
     # Update notebook overview
     _update_notebook_overview(folder, cfg)
@@ -889,19 +888,17 @@ def list_jobs(project_folder: str) -> list[dict]:
 
 
 def get_job(project_folder: str, job_id: str) -> Optional[dict]:
-    ws = get_ws().workspace_dir
-    j = JobRecord.load(ws / project_folder, job_id)
+    j = JobRecord.load(resolve_project_dir(project_folder), job_id)
     return j.model_dump() if j else None
 
 
 def add_job_note(project_folder: str, job_id: str, text: str) -> dict:
-    ws = get_ws().workspace_dir
-    j = JobRecord.load(ws / project_folder, job_id)
+    j = JobRecord.load(resolve_project_dir(project_folder), job_id)
     if not j:
         return {"error": "not found"}
     now = datetime.now().strftime("%Y-%m-%d %H:%M")
     j.notes = (j.notes + f"\n[{now}] {text}") if j.notes else f"[{now}] {text}"
-    j.save(ws / project_folder)
+    j.save(resolve_project_dir(project_folder))
     return {"status": "ok"}
 
 
@@ -1252,7 +1249,7 @@ def star_columns(path, block_name=None):
 # ═══════════════════════════════════════════
 
 def _wf_dir(project_folder: str) -> Path:
-    return get_ws().workspace_dir / project_folder / "cryostarbase" / "workflows"
+    return resolve_project_dir(project_folder) / "cryostarbase" / "workflows"
 
 
 def list_workflows(project_folder: str) -> list[dict]:
@@ -1271,7 +1268,7 @@ def list_workflows(project_folder: str) -> list[dict]:
 
 def get_workflow(project_folder: str, workflow_id: str) -> Optional[dict]:
     from cryostarbase.models import WorkflowRecord
-    proj = get_ws().workspace_dir / project_folder
+    proj = resolve_project_dir(project_folder)
     wf = WorkflowRecord.load(proj, workflow_id)
     return wf.model_dump() if wf else None
 
@@ -1279,7 +1276,7 @@ def get_workflow(project_folder: str, workflow_id: str) -> Optional[dict]:
 def create_workflow(project_folder: str, name: str, description: str,
                     steps: list[dict]) -> dict:
     from cryostarbase.models import WorkflowRecord, WorkflowStep
-    proj = get_ws().workspace_dir / project_folder
+    proj = resolve_project_dir(project_folder)
     # Allocate ID
     d = proj / "cryostarbase" / "workflows"
     d.mkdir(parents=True, exist_ok=True)
@@ -1301,7 +1298,7 @@ def create_workflow(project_folder: str, name: str, description: str,
 
 def update_workflow(project_folder: str, workflow_id: str, updates: dict) -> dict:
     from cryostarbase.models import WorkflowRecord, WorkflowStep
-    proj = get_ws().workspace_dir / project_folder
+    proj = resolve_project_dir(project_folder)
     wf = WorkflowRecord.load(proj, workflow_id)
     if not wf:
         return {"error": "not found"}
@@ -1316,7 +1313,7 @@ def update_workflow(project_folder: str, workflow_id: str, updates: dict) -> dic
 
 
 def delete_workflow(project_folder: str, workflow_id: str) -> dict:
-    proj = get_ws().workspace_dir / project_folder
+    proj = resolve_project_dir(project_folder)
     p = proj / "cryostarbase" / "workflows" / f"{workflow_id}.json"
     if p.exists():
         p.unlink()
@@ -1328,7 +1325,7 @@ async def run_workflow(project_folder: str, workflow_id: str,
                        param_overrides: Optional[dict] = None) -> dict:
     """Run a workflow sequentially — each step waits for the previous to complete."""
     from cryostarbase.models import WorkflowRecord, TEMPLATES
-    proj = get_ws().workspace_dir / project_folder
+    proj = resolve_project_dir(project_folder)
     wf = WorkflowRecord.load(proj, workflow_id)
     if not wf:
         return {"error": "Workflow not found"}
@@ -1821,7 +1818,7 @@ def get_reliontree_status() -> dict:
 
 def list_relion_sta_dirs(project_folder: str) -> dict:
     """List subdirectories of relion_sta/ for a project."""
-    proj = get_ws().workspace_dir / project_folder
+    proj = resolve_project_dir(project_folder)
     relion_sta = proj / "relion_sta"
     if not relion_sta.exists():
         return {"dirs": [], "relion_sta": str(relion_sta)}
@@ -1880,13 +1877,8 @@ class RunningJob:
              "exit_code": self.exit_code, "duration": self.duration,
              "stdout_lines": len(self.stdout), "stderr_lines": len(self.stderr)}
         if include_output:
-            d["stdout"] = "\n".join(
-                l for l in self.stdout if not l.startswith("[stderr] ")
-            )
-            d["stderr"] = "\n".join(
-                l.replace("[stderr] ", "") for l in self.stdout
-                if l.startswith("[stderr] ")
-            )
+            d["stdout"] = "\n".join(self.stdout)
+            d["stderr"] = "\n".join(self.stderr)
         return d
 
 
@@ -1975,7 +1967,7 @@ class Runner:
             phase: 'pre' or 'post'
         """
         try:
-            proj_path = get_ws().workspace_dir / project
+            proj_path = resolve_project_dir(project)
             job = JobRecord.load(proj_path, job_id)
             if not job:
                 return
@@ -2027,7 +2019,7 @@ class Runner:
         import subprocess
         
         try:
-            proj_path = get_ws().workspace_dir / project
+            proj_path = resolve_project_dir(project)
             job = JobRecord.load(proj_path, job_id)
             if not job:
                 return
@@ -2118,13 +2110,11 @@ class Runner:
         if _ca:
             _env_name = _ca.group(1).strip()
             _rest     = _ca.group(2).strip()
-            _rest_esc = _rest.replace("'", "'\''")
-            shell_cmd = f"conda run -n {_env_name} --no-capture-output bash -c '{_rest_esc}'"
+            shell_cmd = f"conda run -n {_env_name} --no-capture-output bash -c {shlex.quote(_rest)}"
 
         # Pattern 2: source /path/to/script.sh && CMD
         elif _re.match(r'source\s+\S+.*&&', shell_cmd):
-            _esc = shell_cmd.replace("'", "'\''")
-            shell_cmd = f"bash -c '{_esc}'"
+            shell_cmd = f"bash -c {shlex.quote(shell_cmd)}"
         rid = self._rid()
         rj = RunningJob(id=rid, command=cmd, cwd=cwd, project=project, job_id=job_id)
         self._runs[rid] = rj
@@ -2159,7 +2149,7 @@ class Runner:
                     # Also append to job log file if job_id is set
                     if rj.job_id and rj.project:
                         try:
-                            proj_path = get_ws().workspace_dir / rj.project
+                            proj_path = resolve_project_dir(rj.project)
                             j = JobRecord.load(proj_path, rj.job_id)
                             if j:
                                 j.append_log(proj_path, pfx + t)
@@ -2183,7 +2173,7 @@ class Runner:
                     await on_line(rid, _msg)
                 if rj.job_id and rj.project:
                     try:
-                        _ppath = get_ws().workspace_dir / rj.project
+                        _ppath = resolve_project_dir(rj.project)
                         _jrec  = JobRecord.load(_ppath, rj.job_id)
                         if _jrec: _jrec.append_log(_ppath, _msg)
                     except Exception:
@@ -2221,7 +2211,7 @@ class Runner:
             dashboard = {}
             if rj.exit_code == 0:
                 try:
-                    proj_path = get_ws().workspace_dir / project
+                    proj_path = resolve_project_dir(project)
                     job_rec = JobRecord.load(proj_path, job_id)
                     if job_rec:
                         dashboard = _parse_dashboard_data(job_rec, proj_path)
@@ -2341,7 +2331,7 @@ def build_command(template_id, params, project_folder=None):
         if not cmd:
             raise ValueError(f"Template {template_id} has no command field")
     if project_folder:
-        cfg = ProjectConfig.load(get_ws().workspace_dir / project_folder)
+        cfg = ProjectConfig.load(resolve_project_dir(project_folder))
         # Format tomo_dimensions as XxYxZ
         # If Z is 0, leave it as 0 (user must set manually)
         # But still provide X and Y from config
@@ -2563,7 +2553,7 @@ def check_aretomo3_alignments(project_folder: str, aretomo_dir: str) -> dict:
     from pathlib import Path as _Path
 
     at_dir = _safe(aretomo_dir) if aretomo_dir else None
-    proj_dir = get_ws().workspace_dir / project_folder
+    proj_dir = resolve_project_dir(project_folder)
 
     # Try to find aretomo dir automatically if not given
     if not at_dir or not at_dir.exists():
@@ -2707,7 +2697,7 @@ def check_aretomo3_alignments(project_folder: str, aretomo_dir: str) -> dict:
 def get_last_extract_particles(project_folder: str) -> Optional[int]:
     """Return particle count from the most recent successful extract job."""
     try:
-        proj = get_ws().workspace_dir / project_folder
+        proj = resolve_project_dir(project_folder)
         jobs_dir = proj / "cryostarbase" / "jobs"
         if not jobs_dir.exists():
             return None
