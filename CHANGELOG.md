@@ -1,6 +1,11 @@
 # Changelog
 
-## 0.5.1 — not yet released
+## 0.6.0
+
+- **Security:** the script WebSocket and the API only accept the app's own origin; before, any website open in the browser could run commands while the app was running
+- Fixes for data loss in projects and jobs
+- `--export-record` writes a run record that LaBook can open
+- New guide at https://lukasinscience.github.io/CryoSTAR-Base/, shorter README
 
 - Optional **job tree viewer**: a "Job tree (reliontree)" card in the py2rely tab starts a read-only [reliontree](https://github.com/LUKASinScience/reliontree) view of the selected RELION directory (`/api/reliontree/start|stop|status`). The command is fixed (`reliontree` from PATH), the project must be inside the workspace, the viewer listens on 127.0.0.1 only.
 - Documentation, screenshots and bug fixes made since the initial public release (see `git log v0.5.0..`).

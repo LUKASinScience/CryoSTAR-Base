@@ -78,7 +78,7 @@ def main():
 
     from cryostarbase import core
     n = len(core.discover_projects())
-    print(f"\n  CryoSTAR-Base v0.5.0  —  by Lukas W. Bauer und Claude")
+    print(f"\n  CryoSTAR-Base v0.6.0  —  by Lukas W. Bauer und Claude")
     print(f"  {'─'*42}")
     print(f"  Browse dir :  {args.dir}")
     print(f"  URL        :  http://{args.host}:{args.port}")

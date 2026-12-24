@@ -55,7 +55,7 @@ class SameOriginOnly:
 
 def create_app(workspace_dir: str = ".") -> FastAPI:
     core.set_workspace(Path(workspace_dir).resolve())
-    app = FastAPI(title="CryoSTAR-Base", version="0.5.0")
+    app = FastAPI(title="CryoSTAR-Base", version="0.6.0")
 
     # ── Notion API proxy ──────────────────────────────────────────────────
     @app.post("/api/notion/search")
