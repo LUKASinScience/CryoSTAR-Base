@@ -116,5 +116,5 @@ cryostarbase-plot-lcc        = "cryostarbase.scripts.plot_lcc_per_class:main"
 include = ["cryostarbase*"]
 
 [tool.setuptools.package-data]
-"cryostarbase.frontend" = ["*.html", "*.css", "*.js"]
+"cryostarbase.frontend" = ["*.html", "*.css", "*.js", "*.md", "js/*.js"]
 "cryostarbase.scripts"  = ["*.py"]
