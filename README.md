@@ -6,7 +6,7 @@
 
 **A unified GUI for cryo-ET data processing: from raw frames to subtomogram averaging.**
 
-![version](https://img.shields.io/badge/version-0.6.0-blue)
+![version](https://img.shields.io/badge/version-0.6.1-blue)
 ![python](https://img.shields.io/badge/python-%E2%89%A53.9-blue)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 

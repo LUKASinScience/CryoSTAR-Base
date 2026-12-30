@@ -1,6 +1,6 @@
 # Architecture
 
-How CryoSTAR-Base is put together. Derived from the code in `cryostarbase/` (v0.6.0).
+How CryoSTAR-Base is put together. Derived from the code in `cryostarbase/` (v0.6.1).
 
 ```mermaid
 flowchart LR

@@ -1,6 +1,6 @@
 # CryoSTAR-Base — Installation Guide
 
-**CryoSTAR-Base v0.6.0 — by Lukas W. Bauer und Claude**
+**CryoSTAR-Base v0.6.1 — by Lukas W. Bauer und Claude**
 
 ---
 
@@ -116,7 +116,7 @@ pip install -e ".[mrc]"
 
 **Expected output (last few lines):**
 ```
-Successfully installed cryostarbase-0.6.0 fastapi-... uvicorn-... pydantic-...
+Successfully installed cryostarbase-0.6.1 fastapi-... uvicorn-... pydantic-...
 ```
 
 ---
@@ -163,7 +163,7 @@ Then open the **full address printed at start** (`http://127.0.0.1:8787/?token=.
 
 **Example output:**
 ```
-  CryoSTAR-Base v0.6.0  —  by Lukas W. Bauer und Claude
+  CryoSTAR-Base v0.6.1  —  by Lukas W. Bauer und Claude
   ────────────────────────────────────────────
   Browse dir :  /path_example/data
   URL        :  http://127.0.0.1:8787/?token=...

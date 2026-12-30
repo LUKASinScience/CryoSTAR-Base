@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.1
 
 - **Changed:** open the app with the full address printed at start (`http://127.0.0.1:8787/?token=...`); it changes at every start
 - Names, file names and notes are always shown as plain text
