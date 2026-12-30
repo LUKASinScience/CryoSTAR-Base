@@ -58,7 +58,7 @@ CryoSTAR-Base is an orchestrator: it drives these tools, it does not ship them.
 <details>
 <summary><b>Security</b></summary>
 
-The server binds to `127.0.0.1` by default. It has **no authentication** and runs commands by design, so do not expose it on a shared network (`--host 0.0.0.0`); use an SSH tunnel or a proxy. Details: [security notes](docs/architecture.md#security-notes).
+The server binds to `127.0.0.1` by default. It runs commands by design. Only the address printed at start (with its `?token=...` key, new at every start) can use it, so other programs and users on the same computer cannot. Do not share that address, and do not expose the server on a shared network (`--host 0.0.0.0`); use an SSH tunnel or a proxy. Details: [security notes](docs/architecture.md#security-notes).
 
 </details>
 

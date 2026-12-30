@@ -159,17 +159,17 @@ cryostarbase -p 8888
 cryostarbase --host 0.0.0.0
 ```
 
-Then open **http://127.0.0.1:8787** in your browser.
+Then open the **full address printed at start** (`http://127.0.0.1:8787/?token=...`) in your browser. The key in it changes at every start; do not share it.
 
 **Example output:**
 ```
   CryoSTAR-Base v0.6.0  —  by Lukas W. Bauer und Claude
   ────────────────────────────────────────────
   Browse dir :  /path_example/data
-  URL        :  http://127.0.0.1:8787
+  URL        :  http://127.0.0.1:8787/?token=...
   Projects   :  0 in browse dir
   ─────────────────────────────────────────────
-  Open http://127.0.0.1:8787 in your browser to start.
+  Open this address in your browser to start (new at every start, do not share it):
   Press Ctrl+C to stop the server.
 ```
 
@@ -252,7 +252,7 @@ cp index.html cryostarbase/frontend/index.html
 
 ## HPC / Cluster installation
 
-> **Security:** CryoSTAR-Base has no login and can run arbitrary commands. With `--host 0.0.0.0`, anyone who can reach the port controls it under your account. Keep the default `127.0.0.1` unless the network is trusted.
+> **Security:** CryoSTAR-Base can run arbitrary commands. Access needs the key in the printed address, but with `--host 0.0.0.0` the host check is skipped, so keep that for networks you trust. Keep the default `127.0.0.1` unless the network is trusted.
 
 On a cluster, install in your home directory and use a SLURM-compatible port:
 
@@ -273,7 +273,7 @@ cryostarbase --host 0.0.0.0 -p 8787
 
 # Access via SSH tunnel from your laptop:
 # ssh -L 8787:login-node:8787 username@cluster
-# Then open http://127.0.0.1:8787 in your browser
+# Then open the full address with ?token=... that the server printed
 ```
 
 ---

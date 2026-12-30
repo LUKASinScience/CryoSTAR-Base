@@ -44,7 +44,7 @@ No database. Everything is plain files:
 
 ## Security notes
 
-- Binds to `127.0.0.1` by default; there is no authentication. Do not expose it on a shared network without a tunnel or proxy.
+- Binds to `127.0.0.1` by default; every request needs the key from the start address (`?token=...`, a cookie after the first visit) and a matching `Host` header. Do not expose it on a shared network without a tunnel or proxy; with `--host 0.0.0.0` the host check is skipped.
 - Browser requests whose `Origin` differs from `Host` are rejected (HTTP and WebSocket), so other websites cannot drive the app. This does not protect against DNS rebinding.
 - Only some file routes (`browse`, `read`, `upload`, `check/*`) are confined to the workspace by `core._safe()`. The `inspect/*`, `preliproc/*`, `files/image` and `files/browse_free` routes accept any path the user can access.
 - `/api/scripts/run` and the WebSocket run arbitrary commands by design (it is a local job launcher). The first-word allow list in `Runner._check` is not a security boundary (`bash` is on it).

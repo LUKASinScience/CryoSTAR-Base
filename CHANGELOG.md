@@ -6,7 +6,7 @@
 - Names, file names and notes are always shown as plain text
 - Saving a copied or moved project writes into that copy; project, job and notebook files are written in one step
 - Cancelling a job also stops the processes it started, and it stays marked as cancelled
-- AreTomo3 batch: passes each MDOC with `-InPrefix`/`-InSuffix` and reports failed runs as failed (not yet tried with a real AreTomo3)
+- AreTomo3 batch: passes each MDOC with `-InPrefix`/`-InSuffix` and reports failed runs as failed (tried with a real AreTomo3 on a cluster)
 
 ## 0.6.0
 
