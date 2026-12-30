@@ -6591,6 +6591,13 @@ clip flipx defects.mrc defects_flip.mrc</pre>
   <script src="https://cdn.jsdelivr.net/npm/marked@11.1.1/marked.min.js"></script>
   <script>
     // Override loadNotes to render markdown
+    // Notes are a shared file: show raw HTML as text and keep only web links.
+    if(window.marked) marked.use({
+      renderer:{html:function(h){return esc(h)}},
+      walkTokens:function(t){
+        if((t.type==='link'||t.type==='image') && !/^(https?:|mailto:|#)/i.test(t.href)) t.href='#';
+      }
+    });
     window.loadNotes = async function(){
       if(!curProj)return;
       try{

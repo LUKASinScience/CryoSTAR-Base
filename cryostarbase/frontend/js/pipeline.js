@@ -241,7 +241,7 @@ async function loadJobs(){
           var isFinal=(j.tags||[]).includes('final');
           var finalStar=isFinal?'<span class="ji-final" title="Marked as final">★</span>':'';
           var extraTags=(j.tags&&j.tags.length)
-            ?j.tags.filter(function(t){return t!=='final';}).map(function(t){return '<span class="tag cat-meta" style="font-size:.57rem;padding:.02rem .18rem">'+t+'</span>';}).join('')
+            ?j.tags.filter(function(t){return t!=='final';}).map(function(t){return '<span class="tag cat-meta" style="font-size:.57rem;padding:.02rem .18rem">'+esc(t)+'</span>';}).join('')
             :'';
           var isSelected=_compareSelected.includes(j.job_id);
           var cbHtml=_compareMode
@@ -253,12 +253,12 @@ async function loadJobs(){
           var titleBlock=customTitle
             ?('<div style="display:flex;flex-direction:column;min-width:0;flex:1;overflow:hidden">'
               +'<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dm);font-size:.74rem">'+jobTypeName+'</span>'
-              +'<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--tx);font-size:.72rem;font-weight:600">'+customTitle+'</span>'
+              +'<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--tx);font-size:.72rem;font-weight:600">'+esc(customTitle)+'</span>'
               +'</div>')
             :('<span class="jit" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+jobTypeName+'</span>');
           return '<div class="ji" data-jid="'+j.job_id+'"'
             +' data-sel="'+(isSelected?'1':'0')+'"'
-            +' title="'+(isSelected?'Selected for comparison':'Click to view details — '+j.job_id+(customTitle?' · '+customTitle:''))+'"'
+            +' title="'+(isSelected?'Selected for comparison':'Click to view details — '+j.job_id+(customTitle?' · '+esc(customTitle):''))+'"'
             +' style="'+(isSelected?'background:rgba(88,166,255,.08)':'')
             +(customTitle?';padding-top:.18rem;padding-bottom:.18rem':'')+'">'  
             +cbHtml
@@ -302,7 +302,7 @@ function jdpRefreshParentOptions(jobs){
   sel.innerHTML='<option value="">— select a parent job —</option>'+
     (jobs||[]).map(function(j){
       const t=j.custom_title||j.title||j.job_type;
-      return '<option value="'+j.job_id+'">'+j.job_id+' — '+t+' ('+j.status+')</option>';
+      return '<option value="'+j.job_id+'">'+j.job_id+' — '+esc(t)+' ('+j.status+')</option>';
     }).join('');
   if(cur)sel.value=cur;
 }

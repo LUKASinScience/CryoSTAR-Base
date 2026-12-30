@@ -235,9 +235,9 @@ async function loadProj(){
     $('projList').innerHTML=d.projects.length
       ? d.projects.map(p=>{
           const noData=!p.pixel_size||p.pixel_size===0||!p.tomo_dims||!p.tomo_dims.length;
-          const inv=(p.investigators||[]).join(', ');
-          return `<div class="pi ${curProj===p.folder?'on':''}" onclick="selProj('${p.folder}')">
-            <div class="pi-row"><span class="pin">${p.name}</span>
+          const inv=esc((p.investigators||[]).join(', '));
+          return `<div class="pi ${curProj===p.folder?'on':''}" onclick="selProj(${jsArg(p.folder)})">
+            <div class="pi-row"><span class="pin">${esc(p.name)}</span>
               ${noData?'<span class="pi-setup">setup</span>':''}<span class="pib">${p.n_jobs} Jobs</span></div>
             ${inv?`<div class="pi-inv">${inv}</div>`:''}
           </div>`;
@@ -392,7 +392,7 @@ async function selProj(f){
     $('pTitle').textContent=c.project_name||f;
     const inv=c.investigators||[];
     $('pInvestigators').innerHTML=inv.length
-      ? inv.map(n=>`<strong>${n}</strong>`).join(' · ')
+      ? inv.map(n=>`<strong>${esc(n)}</strong>`).join(' · ')
       :'<span style="color:var(--dm);font-size:.72rem">No investigators — add in People tab</span>';
     const hasData=c.pixel_size&&c.pixel_size>0&&c.tomo_dims&&c.tomo_dims.length;
 

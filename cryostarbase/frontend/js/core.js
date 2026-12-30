@@ -37,6 +37,11 @@ function applyTheme(){
   applyTheme();
 })();
 
+// Names, paths and notes come from the (possibly shared) filesystem: escape before building HTML.
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';'})}
+// Same for a string argument inside an inline onclick="fn(...)".
+function jsArg(s){return esc(JSON.stringify(String(s)))}
+
 async function api(p,opts){const r=await fetch(p,opts);if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.detail||r.statusText)}return r.json()}
 async function post(p,b){const r=await fetch(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.detail||r.statusText)}return r.json()}
 async function del(p){const r=await fetch(p,{method:'DELETE'});if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.detail||r.statusText)}return r.json()}

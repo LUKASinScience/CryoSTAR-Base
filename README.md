@@ -39,7 +39,7 @@ cd CryoSTAR-Base
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e .
-cryostarbase -d /path_example/data    # open http://127.0.0.1:8787
+cryostarbase -d /path_example/data    # then open the address it prints (with ?token=...)
 ```
 
 Then click **+ New Project**, fill the **Tomo** tab (or import an MDOC), set up the **WarpTools** environment and run your jobs. Cluster install and troubleshooting: [INSTALL.md](INSTALL.md).

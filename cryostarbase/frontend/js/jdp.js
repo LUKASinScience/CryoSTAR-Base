@@ -269,10 +269,10 @@ async function loadWorkflows(){
           return '<div class="ji" data-wfid="'+wf.workflow_id+'" style="flex-direction:column;align-items:flex-start;gap:.1rem;cursor:pointer" title="'+wf.workflow_id+'">'+
             '<div style="display:flex;align-items:center;gap:.35rem;width:100%">'+
               '<span style="width:.55rem;height:.55rem;border-radius:50%;background:'+dot+';flex-shrink:0"></span>'+
-              '<span style="font-size:.75rem;font-weight:600;color:var(--tx);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+wf.name+'</span>'+
+              '<span style="font-size:.75rem;font-weight:600;color:var(--tx);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(wf.name)+'</span>'+
               '<span style="font-size:.6rem;color:var(--dm)">'+stepCount+' steps</span>'+
             '</div>'+
-            (wf.description?'<div style="font-size:.65rem;color:var(--dm);padding-left:.9rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+wf.description+'</div>':'')+
+            (wf.description?'<div style="font-size:.65rem;color:var(--dm);padding-left:.9rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(wf.description)+'</div>':'')+
           '</div>';
         }).join('');
         if(!wfList._wired){
@@ -304,7 +304,7 @@ async function loadWorkflows(){
             'onclick="wfBuilderSelect(\''+wf.workflow_id+'\')">'+
             '<div style="width:.55rem;height:.55rem;border-radius:50%;background:'+dotCol+';flex-shrink:0"></div>'+
             '<div style="flex:1;min-width:0">'+
-              '<div style="font-size:.74rem;font-weight:600;color:var(--tx);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+wf.name+'</div>'+
+              '<div style="font-size:.74rem;font-weight:600;color:var(--tx);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(wf.name)+'</div>'+
               '<div style="font-size:.62rem;color:var(--dm)">'+scLabel+' · '+(wf.steps||[]).length+' steps</div>'+
             '</div>'+
           '</div>';

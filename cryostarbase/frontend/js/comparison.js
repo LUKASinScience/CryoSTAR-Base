@@ -38,7 +38,7 @@ function _renderCompareModal(jobs){
   if(badgesEl){
     badgesEl.innerHTML = jobs.map(function(j,i){
       return '<span style="font-size:.7rem;padding:.12rem .45rem;border-radius:4px;background:var(--sf2);border:0.5px solid var(--bd);color:var(--dm)">'
-        +'ABCD'[i]+': '+j.job_id+' — '+(j.custom_title||j.title||j.job_type)+'</span>';
+        +'ABCD'[i]+': '+j.job_id+' — '+esc(j.custom_title||j.title||j.job_type)+'</span>';
     }).join('<span style="color:var(--dm);opacity:.5;margin:0 .2rem">vs</span>');
   }
   var prefA=document.getElementById('cmpPrefA'), prefB=document.getElementById('cmpPrefB');
@@ -73,7 +73,7 @@ function _renderJobCol(j, colIdx){
   return '<div style="padding:.6rem .75rem;'+borderRight+'">'
     +'<div style="display:flex;align-items:center;gap:.4rem;margin-bottom:.5rem;padding-bottom:.4rem;border-bottom:0.5px solid var(--bd)">'
     +'<span style="font-size:.68rem;font-weight:800;padding:.1rem .3rem;border-radius:4px;background:rgba(88,166,255,.1);color:var(--ac)">'+lbl+'</span>'
-    +'<div style="flex:1;min-width:0"><div style="font-size:.8rem;font-weight:600;color:var(--tx);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+(j.custom_title||j.title||j.job_type)+'</div>'
+    +'<div style="flex:1;min-width:0"><div style="font-size:.8rem;font-weight:600;color:var(--tx);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(j.custom_title||j.title||j.job_type)+'</div>'
     +'<div style="font-size:.67rem;color:var(--dm)">'+j.job_id+' · <span style="color:'+statusColor+'">'+j.status+'</span>'+(j.finished_at?' · '+j.finished_at.slice(0,10):'')+'</div></div></div>'
     +(metrics?'<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-bottom:.45rem">'+metrics+'</div>':'')
     +'<div style="font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--dm);margin-bottom:.2rem">Parameters</div>'

@@ -159,9 +159,9 @@ function insRenderFileList(){
     var isSel = _ins.selected[f.name] !== false;
     var badSlices = (_ins.badTilts[f.name] || []);
     var hasBad = badSlices.length > 0;
-    return '<div class="ins-fitem' + (isCur?' on':'') + (hasBad?' has-bad':'') + (!isSel?' ins-excluded':'') + '" onclick="insOpenFile('+i+')" title="'+f.name+'" style="gap:.3rem">'
+    return '<div class="ins-fitem' + (isCur?' on':'') + (hasBad?' has-bad':'') + (!isSel?' ins-excluded':'') + '" onclick="insOpenFile('+i+')" title="'+esc(f.name)+'" style="gap:.3rem">'
       + '<input type="checkbox" '+(isSel?'checked':'')+' onclick="event.stopPropagation();insToggleSelect('+i+',this.checked)" style="flex-shrink:0;cursor:pointer">'
-      + '<span class="ins-fname">'+f.name+'</span>'
+      + '<span class="ins-fname">'+esc(f.name)+'</span>'
       + (hasBad ? '<span class="ins-bad-badge">'+badSlices.length+' bad</span>' : '<span class="ins-ok-badge">✓</span>')
       + '</div>';
   }).join('');

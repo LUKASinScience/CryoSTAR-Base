@@ -3,13 +3,16 @@
 from pathlib import Path
 from datetime import datetime
 import asyncio
+import hashlib
+import secrets
 import subprocess
 import json
 import sys
 import shlex
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect, UploadFile, Form
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi.responses import FileResponse, PlainTextResponse, RedirectResponse
+from starlette.requests import HTTPConnection
 
 from cryostarbase import core
 from cryostarbase.models import (
@@ -34,6 +37,43 @@ def _is_source(src: Path, dst: Path) -> bool:
         dst.exists() and not dst.is_symlink() and dst.samefile(src))
 
 
+class AccessControl:
+    """Only the person who got the start URL may use the API (other users share the node).
+
+    ?token=... from the start URL is traded for a cookie; every other request needs the cookie.
+    The Host check stops a foreign website from reaching the server under its own name (DNS rebinding).
+    """
+
+    def __init__(self, app, token=None, hosts=None):
+        self.app, self.token, self.hosts = app, token, hosts
+        # cookies ignore the port, so two instances on one machine need different names
+        self.cookie = "csb_" + hashlib.sha256(str(token).encode()).hexdigest()[:8]
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] not in ("http", "websocket"):
+            return await self.app(scope, receive, send)
+        conn = HTTPConnection(scope)
+        host = conn.url.hostname or ""
+        if self.hosts and host not in self.hosts:
+            return await self._deny(scope, receive, send, f"unknown host name: {host}")
+        if self.token:
+            given = conn.query_params.get("token")
+            if given and scope["type"] == "http" and secrets.compare_digest(given.encode(), self.token.encode()):
+                response = RedirectResponse(scope["path"], 303)
+                response.set_cookie(self.cookie, self.token, httponly=True, samesite="strict")
+                return await response(scope, receive, send)
+            if not secrets.compare_digest(conn.cookies.get(self.cookie, "").encode(), self.token.encode()):
+                return await self._deny(scope, receive, send,
+                                        "Open the full URL (with ?token=...) that cryostarbase printed at start.")
+        await self.app(scope, receive, send)
+
+    async def _deny(self, scope, receive, send, message):
+        if scope["type"] == "websocket":
+            await send({"type": "websocket.close", "code": 1008})
+        else:
+            await PlainTextResponse(message, 403)(scope, receive, send)
+
+
 class SameOriginOnly:
     """Reject browser requests from other websites (HTTP and WebSocket); no Origin header = not a browser."""
 
@@ -53,7 +93,7 @@ class SameOriginOnly:
         await self.app(scope, receive, send)
 
 
-def create_app(workspace_dir: str = ".") -> FastAPI:
+def create_app(workspace_dir: str = ".", token=None, hosts=None) -> FastAPI:
     core.set_workspace(Path(workspace_dir).resolve())
     app = FastAPI(title="CryoSTAR-Base", version="0.6.0")
 
@@ -1686,7 +1726,7 @@ def create_app(workspace_dir: str = ".") -> FastAPI:
             extensions = {'.tif', '.tiff', '.eer', '.mrc'}
         else:
             extensions = {'.mdoc'}
-        created, skipped = 0, 0
+        created, skipped, errors = 0, 0, []
         for f in sorted(src.iterdir()):
             if f.suffix.lower() not in extensions: continue
             if f.name.startswith('.'): continue
@@ -1708,8 +1748,9 @@ def create_app(workspace_dir: str = ".") -> FastAPI:
                 if mode == "symlink": link.symlink_to(f.resolve())
                 else: _sh.copy2(str(f), str(link))
                 created += 1
-            except Exception as e: pass
-        return {"created": created, "skipped": skipped, "dest_dir": str(dst)}
+            except Exception as e:
+                errors.append(f"{f.name}: {e}")
+        return {"created": created, "skipped": skipped, "dest_dir": str(dst), "errors": errors}
 
     @app.post("/api/inspect/export_selection")
     async def inspect_export_selection(req: dict):
@@ -1971,5 +2012,6 @@ def create_app(workspace_dir: str = ".") -> FastAPI:
         
     app.add_middleware(NoCacheJSMiddleware)
     app.add_middleware(SameOriginOnly)
+    app.add_middleware(AccessControl, token=token, hosts=hosts)  # added last = runs first
     app.mount("/static", StaticFiles(directory=str(FRONTEND)), name="static")
     return app

@@ -97,8 +97,8 @@ async function tmaLoadHistory(){
     }
     el.innerHTML=analyses.map(a=>
       '<div style="display:flex;align-items:center;gap:.5rem;padding:.3rem .2rem;border-bottom:1px solid var(--bd)">' +
-      '<span style="font-size:.77rem;font-family:monospace;color:var(--gn);flex:1">'+a.name+'</span>' +
-      '<button class="bsm" onclick="tmaOpenHistory(this.dataset.p)" data-p="'+a.path+'" style="padding:.15rem .45rem;font-size:.7rem">View</button>' +
+      '<span style="font-size:.77rem;font-family:monospace;color:var(--gn);flex:1">'+esc(a.name)+'</span>' +
+      '<button class="bsm" onclick="tmaOpenHistory(this.dataset.p)" data-p="'+esc(a.path)+'" style="padding:.15rem .45rem;font-size:.7rem">View</button>' +
       '</div>'
     ).join('');
   }catch(e){

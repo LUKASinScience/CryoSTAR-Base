@@ -13,7 +13,7 @@ With reliontree 0.4.0 or newer it runs inside the CryoSTAR-Base process (a backg
 
 ```bash
 cryostarbase -d /path_example/data
-# open http://127.0.0.1:8787
+# then open the address it prints (with ?token=...)
 ```
 
 1. Click **+ New Project**

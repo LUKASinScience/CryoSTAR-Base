@@ -64,8 +64,8 @@ async function raBrowserGo(path){
       var col = isStar ? 'var(--gn)' : 'var(--ac)';
       var itemPath = item.path || (path.replace(/\/+$/,'') + '/' + item.name);
       var onclick = isDir
-        ? 'raBrowserGo(\''+itemPath+'\')'
-        : 'raBrowserSelect(\''+itemPath+'\')';
+        ? 'raBrowserGo('+jsArg(itemPath)+')'
+        : 'raBrowserSelect('+jsArg(itemPath)+')';
       var bg = isStar ? 'rgba(63,185,80,.06)' : 'transparent';
       var hover = isStar
         ? 'onmouseover="this.style.background=\'rgba(63,185,80,.14)\'" onmouseout="this.style.background=\'rgba(63,185,80,.06)\'"'
@@ -74,7 +74,7 @@ async function raBrowserGo(path){
         'padding:.22rem .45rem;cursor:pointer;background:'+bg+';'+
         'border-bottom:0.5px solid var(--bd)">'+
         '<span style="font-size:.75rem">'+icon+'</span>'+
-        '<span style="font-size:.73rem;color:'+col+';flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+item.name+'</span>'+
+        '<span style="font-size:.73rem;color:'+col+';flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(item.name)+'</span>'+
         (isStar?'<span style="font-size:.62rem;color:var(--gn);flex-shrink:0">select ✓</span>':
                 '<span style="font-size:.62rem;color:var(--dm);flex-shrink:0">→</span>')+
       '</div>';

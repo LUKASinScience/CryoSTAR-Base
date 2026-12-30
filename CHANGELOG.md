@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Changed:** open the app with the full address printed at start (`http://127.0.0.1:8787/?token=...`); it changes at every start
+- Names, file names and notes are always shown as plain text
+- Saving a copied or moved project writes into that copy; project, job and notebook files are written in one step
+- Cancelling a job also stops the processes it started, and it stays marked as cancelled
+- AreTomo3 batch: passes each MDOC with `-InPrefix`/`-InSuffix` and reports failed runs as failed (not yet tried with a real AreTomo3)
+
 ## 0.6.0
 
 - **Security:** the script WebSocket and the API only accept the app's own origin; before, any website open in the browser could run commands while the app was running

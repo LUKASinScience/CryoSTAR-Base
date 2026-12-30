@@ -10,6 +10,8 @@ import os
 import re
 import shlex
 import shutil
+import signal
+import subprocess
 import time
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -19,7 +21,7 @@ from typing import Any, Callable, Optional
 from cryostarbase.models import (
     WorkspaceConfig, ProjectConfig, JobRecord, JobStatus, JOB_DOC_URLS,
     PROJECT_SUFFIX, GOOD_BOX_SIZES, TEMPLATES,
-    SetupDataRequest,
+    SetupDataRequest, write_atomic,
 )
 
 # ═══════════════════════════════════════════
@@ -319,7 +321,7 @@ def _save_registry(paths: list[str]):
     for p in paths:
         if p not in seen and Path(p).exists():
             seen.append(p)
-    rp.write_text(json.dumps({"projects": seen}, indent=2))
+    write_atomic(rp, json.dumps({"projects": seen}, indent=2))
 
 
 def _register_project(proj_dir: Path):
@@ -352,7 +354,7 @@ def _bootstrap_project_config(proj_dir: Path) -> None:
     cfg.save()
     notes_file = proj_dir / "notes.md"
     if not notes_file.exists():
-        notes_file.write_text(
+        write_atomic(notes_file, 
             f"# {clean_name} — Lab Notebook\n\n"
             f"**Created:** {now.split('T')[0]}\n\n---\n\n"
             f"## 📜 History\n\n**{now.split('T')[0]}** Project created (auto)\n\n---\n\n"
@@ -655,7 +657,7 @@ def create_project(
         f"## 📝 Notes\n\n"
         f"*(Add your observations here...)*\n\n"
     )
-    (proj / "notes.md").write_text(note)
+    write_atomic(proj / "notes.md", note)
 
     _register_project(proj)
 
@@ -927,7 +929,7 @@ def append_note(project_folder: str, text: str) -> dict:
             f"---\n\n"
             f"## 📜 History\n\n"
         )
-    p.write_text(current + entry)
+    write_atomic(p, current + entry)
     return {"status": "ok", "timestamp": now}
 
 
@@ -1006,7 +1008,7 @@ def _update_notebook_overview(folder: str, config: ProjectConfig) -> None:
     start_idx = content.index(start_marker)
     end_idx = content.index(end_marker)
     new_content = content[:start_idx] + new_overview + "---\n\n" + content[end_idx:]
-    notes_file.write_text(new_content)
+    write_atomic(notes_file, new_content)
 
 
 def _add_history_entry(folder: str, entry: str) -> None:
@@ -1029,7 +1031,7 @@ def _add_history_entry(folder: str, entry: str) -> None:
     history_idx = content.index(history_marker) + len(history_marker)
     new_entry = f"**{date_str}** {entry}\n"
     new_content = content[:history_idx] + new_entry + content[history_idx:]
-    notes_file.write_text(new_content)
+    write_atomic(notes_file, new_content)
 
 
 def _add_user_note(folder: str, note_text: str) -> None:
@@ -1056,7 +1058,7 @@ def _add_user_note(folder: str, note_text: str) -> None:
         # Append to end
         content += f"\n**{now}**\n{note_text}\n"
     
-    notes_file.write_text(content)
+    write_atomic(notes_file, content)
 
 
 # ═══════════════════════════════════════════
@@ -1882,6 +1884,27 @@ class RunningJob:
         return d
 
 
+def _process_tree(pid: int) -> list:
+    """pid and all its descendants (ps works on Linux and macOS)."""
+    kids = {}
+    out = subprocess.run(["ps", "-A", "-o", "pid=", "-o", "ppid="], capture_output=True, text=True).stdout
+    for line in out.splitlines():
+        child, parent = map(int, line.split())
+        kids.setdefault(parent, []).append(child)
+    tree = [pid]
+    for p in tree:
+        tree += kids.get(p, [])
+    return tree
+
+
+def _signal(pids: list, sig: int) -> None:
+    for p in pids:
+        try:
+            os.kill(p, sig)
+        except (ProcessLookupError, PermissionError):
+            pass
+
+
 class Runner:
     def __init__(self):
         self._runs = {}
@@ -2079,16 +2102,15 @@ class Runner:
         """Cancel a running job by rid."""
         proc = self._procs.get(rid)
         rj = self._runs.get(rid)
-        if proc:
-            try:
-                proc.terminate()
-                await asyncio.sleep(0.3)
-                if proc.returncode is None:
-                    proc.kill()
-            except Exception:
-                pass
         if rj:
-            rj.status = JobStatus.CANCELLED
+            rj.status = JobStatus.CANCELLED  # before the kill, so run() keeps it
+        if proc:
+            # the shell is only the top: mpirun, workers etc. are its children and must go too
+            pids = _process_tree(proc.pid)
+            _signal(pids, signal.SIGTERM)
+            await asyncio.sleep(2)
+            _signal(pids, signal.SIGKILL)
+        if rj:
             rj.t1 = time.time()
             if rj.project and rj.job_id:
                 update_job(rj.project, rj.job_id, status="cancelled",
@@ -2159,13 +2181,14 @@ class Runner:
             await asyncio.gather(rd(proc.stdout, rj.stdout), rd(proc.stderr, rj.stderr, "[stderr] "))
             await proc.wait()
             rj.exit_code = proc.returncode
-            rj.status = JobStatus.COMPLETED if proc.returncode == 0 else JobStatus.FAILED
+            if rj.status != JobStatus.CANCELLED:
+                rj.status = JobStatus.COMPLETED if proc.returncode == 0 else JobStatus.FAILED
 
             # === WarpTools crash restart (exit 134 = SIGABRT from dead worker socket) ===
             _is_warptools = 'WarpTools' in shell_cmd
             _max_restarts = 35  # one per tilt series at most
             _restart_n = 0
-            while rj.exit_code == 134 and _is_warptools and _restart_n < _max_restarts:
+            while rj.exit_code == 134 and rj.status != JobStatus.CANCELLED and _is_warptools and _restart_n < _max_restarts:
                 _restart_n += 1
                 _msg = f'[info] WarpTools worker crash (exit 134) — auto-restart {_restart_n}/{_max_restarts}'
                 rj.stdout.append(_msg)
@@ -2189,7 +2212,8 @@ class Runner:
                     rd(proc.stderr, rj.stderr, '[stderr] '))
                 await proc.wait()
                 rj.exit_code = proc.returncode
-                rj.status = JobStatus.COMPLETED if proc.returncode == 0 else JobStatus.FAILED
+                if rj.status != JobStatus.CANCELLED:
+                    rj.status = JobStatus.COMPLETED if proc.returncode == 0 else JobStatus.FAILED
 
             # === GPU POST-CHECK ===
             if is_gpu_job:
@@ -2201,7 +2225,8 @@ class Runner:
                     self._log_crash_diagnostics(project, job_id)
         
         except Exception as e:
-            rj.status = JobStatus.FAILED
+            if rj.status != JobStatus.CANCELLED:
+                rj.status = JobStatus.FAILED
             rj.stderr.append(str(e))
         finally:
             rj.t1 = time.time()
@@ -2221,7 +2246,7 @@ class Runner:
                        finished_at=datetime.now().isoformat(timespec="seconds"),
                        dashboard_data=dashboard)
             _auto_note(project,
-                f"**{job_id}** {'Completed' if rj.exit_code==0 else 'Failed'} — exit {rj.exit_code}, {rj.duration:.1f}s")
+                f"**{job_id}** {rj.status.value.capitalize()} — exit {rj.exit_code}, {rj.duration:.1f}s")
         return rj
 
 def check_star(path: str) -> dict:
@@ -2807,7 +2832,7 @@ def update_notebook_metadata(folder: str, updates: dict):
         flags=re.DOTALL
     )
     
-    notes_file.write_text(content)
+    write_atomic(notes_file, content)
 
 
 def add_changelog_entry(folder: str, message: str):
@@ -2839,7 +2864,7 @@ def add_changelog_entry(folder: str, message: str):
         content
     )
     
-    notes_file.write_text(content)
+    write_atomic(notes_file, content)
 
 # ═══════════════════════════════════════════════════════════════
 #  JOB QUEUE MANAGER

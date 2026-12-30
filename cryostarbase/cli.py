@@ -1,5 +1,6 @@
 """CryoSTAR-Base CLI — stable startup with port collision handling."""
 import argparse
+import secrets
 import socket
 import sys
 import os
@@ -74,17 +75,22 @@ def main():
     import uvicorn
     from cryostarbase.server import create_app
 
-    app = create_app(workspace_dir=args.dir)
+    # Everyone on a shared node can reach 127.0.0.1; only the holder of this URL may use the API.
+    token = secrets.token_urlsafe(24)
+    hosts = None if args.host in ("0.0.0.0", "::") else {"localhost", "127.0.0.1", "::1", args.host}
+    app = create_app(workspace_dir=args.dir, token=token, hosts=hosts)
+    url = f"http://{args.host}:{args.port}/?token={token}"
 
     from cryostarbase import core
     n = len(core.discover_projects())
     print(f"\n  CryoSTAR-Base v0.6.0  —  by Lukas W. Bauer und Claude")
     print(f"  {'─'*42}")
     print(f"  Browse dir :  {args.dir}")
-    print(f"  URL        :  http://{args.host}:{args.port}")
+    print(f"  URL        :  {url}")
     print(f"  Projects   :  {n} in browse dir")
     print(f"\n  {'─'*43}")
-    print(f"  Open http://{args.host}:{args.port} in your browser to start.")
+    print(f"  Open this address in your browser to start (new at every start, do not share it):")
+    print(f"  {url}")
     print(f"  Press Ctrl+C to stop the server.\n")
 
     uvicorn.run(

@@ -161,9 +161,9 @@ function _jtRenderPipeline(jobs){
       html += '<div style="font-size:.6rem;font-family:monospace;color:var(--dm);margin-bottom:1px">'
         +j.job_id+(isFinal?' ★':'')+'</div>';
       html += '<div style="font-size:.72rem;font-weight:600;color:var(--tx);line-height:1.3;margin-bottom:1px">'
-        +(j.title||j.job_type)+'</div>';
+        +esc(j.title||j.job_type)+'</div>';
       if(j.custom_title && j.custom_title!==(j.title||j.job_type)){
-        html += '<div style="font-size:.65rem;color:var(--dm);line-height:1.3">'+j.custom_title+'</div>';
+        html += '<div style="font-size:.65rem;color:var(--dm);line-height:1.3">'+esc(j.custom_title)+'</div>';
       }
       html += '<div style="height:2px;border-radius:1px;margin-top:4px;background:'+col+'"></div>';
       html += '<div style="margin-top:3px"><span style="font-size:.6rem;padding:1px 5px;border-radius:20px;'
@@ -248,9 +248,9 @@ function _jtRenderTable(jobs){
       +j.job_id+(isFinal?'<span style="color:#3B6D11;margin-left:2px">★</span>':'')+'</td>';
 
     html += '<td style="padding:.38rem .7rem"><div style="display:flex;flex-direction:column">'
-      +'<span style="font-size:.73rem;font-weight:600;color:var(--tx)">'+(j.title||j.job_type)+'</span>'
+      +'<span style="font-size:.73rem;font-weight:600;color:var(--tx)">'+esc(j.title||j.job_type)+'</span>'
       +(j.custom_title&&j.custom_title!==(j.title||j.job_type)
-        ?'<span style="font-size:.67rem;color:var(--dm)">'+j.custom_title+'</span>':'')
+        ?'<span style="font-size:.67rem;color:var(--dm)">'+esc(j.custom_title)+'</span>':'')
       +'</div></td>';
 
     html += '<td style="padding:.38rem .7rem"><span style="font-size:.63rem;padding:1px 5px;border-radius:20px;'
@@ -292,8 +292,8 @@ function _jtRenderDetailBar(j){
   var html = '<div style="'+sectionStyle+'">'
     +'<div style="'+labelStyle+'">'+(j.custom_title&&j.custom_title!==(j.title||j.job_type)?'Custom title':'Job')+'</div>'
     +'<div style="font-size:.78rem;font-weight:600;color:'+col+'">'
-    +(j.custom_title||j.title||j.job_type)+'</div>'
-    +(j.custom_title&&j.custom_title!==(j.title||j.job_type)?'<div style="font-size:.65rem;color:var(--dm)">'+j.job_id+' · '+(j.title||j.job_type)+'</div>':'<div style="font-size:.65rem;color:var(--dm)">'+j.job_id+'</div>')
+    +esc(j.custom_title||j.title||j.job_type)+'</div>'
+    +(j.custom_title&&j.custom_title!==(j.title||j.job_type)?'<div style="font-size:.65rem;color:var(--dm)">'+j.job_id+' · '+esc(j.title||j.job_type)+'</div>':'<div style="font-size:.65rem;color:var(--dm)">'+j.job_id+'</div>')
     +'</div>';
 
   // Parents
@@ -306,7 +306,7 @@ function _jtRenderDetailBar(j){
       html += '<span onclick="jtSelectJob(\''+pid+'\')" style="display:inline-flex;font-size:.65rem;'
         +'padding:1px 6px;border-radius:20px;cursor:pointer;margin:1px;'
         +'background:var(--sf2);color:var(--dm);border:0.5px solid var(--bd)">'
-        +pid+(pj?' · '+(pj.custom_title||pj.title||pj.job_type).slice(0,12):'')+'</span>';
+        +pid+(pj?' · '+esc((pj.custom_title||pj.title||pj.job_type).slice(0,12)):'')+'</span>';
     });
     html += '</div></div>';
   }
@@ -321,7 +321,7 @@ function _jtRenderDetailBar(j){
       html += '<span onclick="jtSelectJob(\''+cid+'\')" style="display:inline-flex;font-size:.65rem;'
         +'padding:1px 6px;border-radius:20px;cursor:pointer;margin:1px;'
         +'background:rgba('+_jtHexToRgb(col)+',.1);color:'+col+';border:0.5px solid rgba('+_jtHexToRgb(col)+',.3)">'
-        +cid+(cj?' · '+(cj.custom_title||cj.title||cj.job_type).slice(0,12):'')+'</span>';
+        +cid+(cj?' · '+esc((cj.custom_title||cj.title||cj.job_type).slice(0,12)):'')+'</span>';
     });
     html += '</div></div>';
   }

@@ -140,7 +140,7 @@ def build_aretomo3_cmd(
     """Build AreTomo3 command string with all parameters."""
     return (
         f"{shlex.quote(str(aretomo3))} "
-        f"-InMdoc {shlex.quote(str(mdoc))} "
+        f"-InPrefix {shlex.quote(str(mdoc))} -InSuffix mdoc "  # without -Serial, InPrefix is the one file
         f"-Gain {shlex.quote(str(gain))} "
         f"-OutDir {shlex.quote(str(outdir))} "
         f"-kV {kv} "
@@ -163,7 +163,7 @@ def build_aretomo3_cmd(
     )
 
 
-def run_direct(cmd: str, mdoc: Path) -> None:
+def run_direct(cmd: str, mdoc: Path) -> bool:
     """Run AreTomo3 command directly (blocking)."""
     print(f"\n[Direct] Running AreTomo3 for: {mdoc.name}")
     print(f"  Command: {cmd}\n")
@@ -172,6 +172,7 @@ def run_direct(cmd: str, mdoc: Path) -> None:
         print(f"  ⚠ AreTomo3 exited with code {result.returncode} for {mdoc.name}")
     else:
         print(f"  ✓ Done: {mdoc.name}")
+    return result.returncode == 0
 
 
 def submit_slurm(
@@ -416,6 +417,7 @@ def main() -> None:
     # MAIN PROCESSING LOOP
     # ══════════════════════════════════════════════════════════════════════════
 
+    failed = []
     for mdoc in mdoc_files:
         cmd = build_aretomo3_cmd(
             aretomo3=args.aretomo3,
@@ -449,10 +451,13 @@ def main() -> None:
                 mem=args.mem,
                 reservation=args.reservation,
             )
-        else:
-            run_direct(cmd, mdoc)
+        elif not run_direct(cmd, mdoc):
+            failed.append(mdoc.name)
 
-    print(f"\nAll {len(mdoc_files)} job(s) {'submitted' if args.mode == 'slurm' else 'completed'}.")
+    if failed:
+        print(f"\n✗ {len(failed)} of {len(mdoc_files)} job(s) failed: {', '.join(failed)}")
+    else:
+        print(f"\nAll {len(mdoc_files)} job(s) {'submitted' if args.mode == 'slurm' else 'completed'}.")
 
     # ══════════════════════════════════════════════════════════════════════════
     # GPU POST-CHECK
@@ -465,6 +470,8 @@ def main() -> None:
     _check_gpu_availability(verbose=False)
 
     print("-" * 70)
+    if failed:
+        sys.exit(1)  # otherwise the job is shown as completed
 
 
 if __name__ == "__main__":

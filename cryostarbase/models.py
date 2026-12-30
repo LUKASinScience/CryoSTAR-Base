@@ -3,6 +3,9 @@
 Written together by Lukas W. Bauer und Claude — 2026.
 """
 
+import os
+import shutil
+import uuid
 from pathlib import Path
 from typing import Optional, Any
 from pydantic import BaseModel, Field
@@ -134,6 +137,19 @@ class ProgramEntry(BaseModel):
             if self.binary:
                 return self.binary  # binary is the activation/command itself
         return self.cmd
+
+def write_atomic(path: Path, text: str) -> None:
+    """Replace path in one step, so a crash or a full disk cannot leave half a file."""
+    path = Path(os.path.realpath(path))
+    tmp = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
+    try:
+        tmp.write_text(text)
+        if path.exists():
+            shutil.copymode(path, tmp)
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
 
 class ProjectConfig(BaseModel):
     project_name: str = ""
@@ -301,7 +317,7 @@ class ProjectConfig(BaseModel):
         json_data = self.model_dump_json(indent=2)
         print(f"[ProjectConfig.save] Saving to: {p}")
         print(f"[ProjectConfig.save] Data (first 500 chars): {json_data[:500]}...")
-        p.write_text(json_data)
+        write_atomic(p, json_data)
         print(f"[ProjectConfig.save] ✓ Saved successfully")
 
     @classmethod
@@ -319,6 +335,8 @@ class ProjectConfig(BaseModel):
         if cfg_file.exists():
             try:
                 cfg = cls.model_validate_json(cfg_file.read_text())
+                # a copied or moved project still names its old folder; saving there would overwrite the original
+                cfg.project_dir = Path(project_dir)
                 print(f"[ProjectConfig.load] ✓ Loaded - voltage: {cfg.voltage}, magnification: {cfg.magnification}")
                 return cfg
             except Exception as e:
@@ -399,7 +417,7 @@ class JobRecord(BaseModel):
     def save(self, project_dir: Path):
         d = project_dir / "cryostarbase" / "jobs"
         d.mkdir(parents=True, exist_ok=True)
-        (d / f"{self.job_id}.json").write_text(self.model_dump_json(indent=2))
+        write_atomic(d / f"{self.job_id}.json", self.model_dump_json(indent=2))
 
     def append_log(self, project_dir: Path, line: str):
         """Append a log line to the job's .log file."""
@@ -449,7 +467,7 @@ class WorkflowRecord(BaseModel):
     def save(self, project_dir: Path):
         d = project_dir / "cryostarbase" / "workflows"
         d.mkdir(parents=True, exist_ok=True)
-        (d / f"{self.workflow_id}.json").write_text(self.model_dump_json(indent=2))
+        write_atomic(d / f"{self.workflow_id}.json", self.model_dump_json(indent=2))
 
     @classmethod
     def load(cls, project_dir: Path, workflow_id: str) -> Optional["WorkflowRecord"]:

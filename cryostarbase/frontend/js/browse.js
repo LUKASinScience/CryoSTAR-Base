@@ -23,7 +23,7 @@ async function brGo(p){
     if(!parts.length||p==='.')bc.textContent='/ workspace';
     else bc.innerHTML=parts.map((part,i)=>{
       const path=parts.slice(0,i+1).join('/');
-      return '<span onclick="brGo(\''+path+'\')" style="cursor:pointer;color:var(--ac)">'+part+'</span>';
+      return '<span onclick="brGo('+jsArg(path)+')" style="cursor:pointer;color:var(--ac)">'+esc(part)+'</span>';
     }).join('<span style="color:var(--dm);margin:0 .15rem">/</span>');
   }
   // Use free browse for absolute paths, restricted browse for relative (workspace)
@@ -44,19 +44,19 @@ async function brGo(p){
       const absPath=isAbs?i.path:i.path; // path field is always the navigable path
       if(i.is_dir){
         var openBtn=isProj?
-          '<button onclick="event.stopPropagation();brOpenProject(\''+absPath+'\')" '+
+          '<button onclick="event.stopPropagation();brOpenProject('+jsArg(absPath)+')" '+
           'style="margin-left:auto;background:rgba(88,166,255,.15);border:1px solid rgba(88,166,255,.35);'+
           'color:var(--ac);border-radius:3px;padding:.05rem .25rem;font-size:.6rem;cursor:pointer;white-space:nowrap;flex-shrink:0">open</button>':
           '';
-        return '<div class="finder-row '+(isProj?'finder-proj':'')+'" onclick="brGo(\''+absPath+'\')">'+
+        return '<div class="finder-row '+(isProj?'finder-proj':'')+'" onclick="brGo('+jsArg(absPath)+')">'+
           '<span class="finder-icon">'+icon+'</span>'+
-          '<span class="finder-name">'+i.name+(i.is_link?' →':'')+'</span>'+
+          '<span class="finder-name">'+esc(i.name)+(i.is_link?' →':'')+'</span>'+
           openBtn+
           '</div>';
       }else{
-        return '<div class="finder-row" onclick="brFill(\''+absPath+'\')">'+
+        return '<div class="finder-row" onclick="brFill('+jsArg(absPath)+')">'+
           '<span class="finder-icon" style="color:var(--dm)">'+icon+'</span>'+
-          '<span class="finder-name">'+i.name+'</span>'+
+          '<span class="finder-name">'+esc(i.name)+'</span>'+
           '<span class="finder-size">'+sizeStr+'</span>'+
           '</div>';
       }
